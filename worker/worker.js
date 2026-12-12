@@ -1,10 +1,10 @@
 // Cloudflare Worker for Nightbot's !verse
-// Picks a random New Testament verse and gets the NIV text from the YouVersion Platform API.
+// Picks a random New Testament verse from YouVersion's verse of the day picks and gets the NIV text.
 // Settings > Variables and Secrets needs
 //   YVP_APP_KEY      (Secret)  your YouVersion Platform app key
 //   ALLOWED_CHANNEL  (Text)    Twitch channel name(s) Nightbot is allowed to call from, comma separated
 //
-//   /       random NIV New Testament verse  (!verse)
+//   /       random NIV New Testament verse from YouVersion's daily picks  (!verse)
 //   /daily  today's YouVersion verse        (!dailyverse)
 
 const BIBLE_ID = 111; // NIV
@@ -23,6 +23,29 @@ function randomRef() {
     }
   }
   return "JHN.3.16";
+}
+
+// YouVersion hand-picks a verse for every day of the year. Those all make sense on their own,
+// so !verse picks a random day and uses that day's verse, keeping only New Testament ones.
+const NT_BOOKS = new Set(NT.map(([b]) => b));
+const votdCache = new Map(); // day -> passage id, kept while the Worker stays warm
+
+async function randomVotdRef(key) {
+  for (let tries = 0; tries < 8; tries++) {
+    const day = 1 + Math.floor(Math.random() * 365);
+    let usfm = votdCache.get(day);
+    if (!usfm) {
+      const r = await fetch(`https://api.youversion.com/v1/verse_of_the_days/${day}`, {
+        headers: { "X-YVP-App-Key": key, Accept: "application/json" },
+      });
+      if (!r.ok) continue;
+      usfm = (await r.json()).passage_id;
+      if (!usfm) continue;
+      votdCache.set(day, usfm);
+    }
+    if (NT_BOOKS.has(usfm.split(".")[0])) return usfm;
+  }
+  return randomRef(); // fallback if YouVersion's list can't be reached
 }
 
 function clean(s) {
@@ -69,7 +92,7 @@ export default {
 
     // NIV leaves out a few verses (like Matthew 18:11), so try again if one comes back empty
     for (let tries = 0; tries < 4; tries++) {
-      const v = await getVerse(env.YVP_APP_KEY, randomRef());
+      const v = await getVerse(env.YVP_APP_KEY, await randomVotdRef(env.YVP_APP_KEY));
       if (!v) continue;
       let line = `${v.reference} - "${v.text}"`;
       if (line.length > 395) {
