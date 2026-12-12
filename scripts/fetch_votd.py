@@ -52,6 +52,8 @@ def main():
     passage = get_json(f"{BASE}/bibles/{BIBLE_ID}/passages/{ref_id}?format=text")
 
     text = clean(passage.get("content", ""))
+    # NIV opens/closes spoken words with their own quote marks, which would double up
+    text = text.strip("\"“” ").replace("“", "'").replace("”", "'")
     if not text:
         sys.exit(f"Empty passage text for {usfm}")
     reference = (passage.get("reference") or usfm).strip()
