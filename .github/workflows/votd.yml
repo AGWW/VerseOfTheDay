@@ -1,0 +1,36 @@
+name: Update verse of the day
+
+on:
+  schedule:
+    # 08:10 UTC is just after midnight in Vancouver (00:10 PST, 01:10 PDT)
+    - cron: "10 8 * * *"
+    # second run a few hours later in case the first one gets skipped or fails
+    - cron: "10 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch verse
+        env:
+          YVP_APP_KEY: ${{ secrets.YVP_APP_KEY }}
+        run: python scripts/fetch_votd.py
+      - name: Commit if it changed
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add votd.txt
+          if git diff --cached --quiet; then
+            echo "No change"
+          else
+            git commit -m "Verse of the day $(TZ=America/Vancouver date +%F)"
+            git push
+          fi
