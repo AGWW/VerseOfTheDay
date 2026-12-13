@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 BASE = "https://api.youversion.com/v1"
 KEY = os.environ.get("YVP_APP_KEY", "").strip()
 BIBLE_ID = int(os.environ.get("BIBLE_ID", "111"))  # 111 = NIV, same default as the app
+LABEL = os.environ.get("BIBLE_LABEL", "NIV")  # shown after every verse, NIV asks for this
 TZ = ZoneInfo(os.environ.get("VOTD_TZ", "America/Vancouver"))
 MAX_LEN = 395  # Nightbot's plain urlfetch wants under 400 characters
 
@@ -58,10 +59,10 @@ def main():
         sys.exit(f"Empty passage text for {usfm}")
     reference = (passage.get("reference") or usfm).strip()
 
-    line = f'{reference} - "{text}"'
+    line = f'{reference} - "{text}" ({LABEL})'
     if len(line) > MAX_LEN:
-        room = MAX_LEN - len(f'{reference} - "..."')
-        line = f'{reference} - "{text[:room].rstrip()}..."'
+        room = MAX_LEN - len(f'{reference} - "..." ({LABEL})')
+        line = f'{reference} - "{text[:room].rstrip()}..." ({LABEL})'
 
     with open("votd.txt", "w", encoding="utf-8") as f:
         f.write(line)
